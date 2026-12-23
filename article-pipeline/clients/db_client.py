@@ -205,6 +205,24 @@ def release_keyword(keyword_id: int) -> None:
     _client.table("keywords").update({"status": "shortlisted"}).eq("keyword_id", keyword_id).execute()
 
 
+def _keyword_ids_with_article(website_id: int) -> set[int]:
+    ids: set[int] = set()
+    offset, page = 0, 1000
+    while True:
+        rows = (
+            _client.table("published_articles")
+            .select("keyword_id")
+            .eq("website_id", website_id)
+            .order("article_id")
+            .range(offset, offset + page - 1)
+            .execute()
+        ).data
+        ids.update(r["keyword_id"] for r in rows if r["keyword_id"] is not None)
+        if len(rows) < page:
+            return ids
+        offset += page
+
+
 def get_shortlisted_keywords_for_articles(
     website_id: int, limit: int, exclude_ids: Optional[list[int]] = None
 ) -> list[dict]:
@@ -214,6 +232,9 @@ def get_shortlisted_keywords_for_articles(
     be selected again immediately on the next query in the same run."""
     if _client is None or limit <= 0:
         return []
+    # Never write a keyword that already has an article, whatever its status
+    # says - the status can be overwritten, published_articles is the record.
+    exclude_ids = list(set(exclude_ids or []) | _keyword_ids_with_article(website_id))
     query = (
         _client.table("keywords")
         .select("keyword_id, keyword")

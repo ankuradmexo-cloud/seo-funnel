@@ -93,7 +93,7 @@ def run_for_website(website: Website) -> dict:
         seranking = SERankingClient(usage=usage)
         scrappa = ScrappaClient(usage=usage)
 
-        existing = db.get_existing_keywords(website.website_id, niche.niche_id)
+        existing = db.get_existing_keywords(website.website_id)
         existing_normalized = {dedup_key(k) for k in existing}
 
         # Stage 1 - seed generation, scoped to this one niche

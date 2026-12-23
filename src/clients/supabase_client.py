@@ -27,15 +27,28 @@ def get_all_websites() -> list[Website]:
     return [Website(**row) for row in resp.data]
 
 
-def get_existing_keywords(website_id: int, niche_id: int) -> list[str]:
-    resp = (
-        _client.table("keywords")
-        .select("keyword")
-        .eq("website_id", website_id)
-        .eq("niche_id", niche_id)
-        .execute()
-    )
-    return [row["keyword"] for row in resp.data]
+def get_existing_keywords(website_id: int) -> list[str]:
+    """Every keyword already stored for a website, for exact dedup.
+
+    Website-wide, matching the (website_id, normalized_keyword) unique key: a
+    keyword missed here gets upserted as 'deduped', overwriting its real status
+    (including 'published'), and is then shortlisted and written again.
+    Paged because Supabase returns at most 1000 rows per request.
+    """
+    out: list[str] = []
+    page = 1000
+    while True:
+        resp = (
+            _client.table("keywords")
+            .select("keyword")
+            .eq("website_id", website_id)
+            .order("keyword_id")
+            .range(len(out), len(out) + page - 1)
+            .execute()
+        )
+        out.extend(row["keyword"] for row in resp.data)
+        if len(resp.data) < page:
+            return out
 
 
 # --- niches --------------------------------------------------------------

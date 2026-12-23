@@ -85,6 +85,12 @@ Three ordering decisions are load-bearing:
   sort key.
 - **Demand validation is one batched call.** SE Ranking bills `keywords/export` at
   100 credits flat for up to 5,000 keywords, so never split it.
+- **Exact dedup compares against every stored keyword for the website**, matching
+  the `(website_id, normalized_keyword)` unique key. A truncated list (Supabase
+  returns 1,000 rows per request) makes old keywords look new, resets their
+  status from `published` and gets them written again. As a second guard, the
+  article pipeline never picks a keyword that already has a row in
+  `published_articles`.
 - **Semantic dedup runs after demand validation, before the difficulty/volume
   cutoffs.** `normalize.py`'s `exact_dedup` (Stage 3) only catches word-order,
   stopword, plural, and gerund variants deterministically — it cannot see that
